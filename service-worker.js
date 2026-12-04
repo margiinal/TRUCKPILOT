@@ -1,4 +1,4 @@
-const CACHE = 'truckpilote-chauffeur-v158';
+const CACHE = 'truckpilote-chauffeur-v159';
 
 const APP_FILES = [
   './',
