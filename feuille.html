@@ -377,6 +377,7 @@ body{background:#071522;color:#f3f8fc}
 .stage{padding:18px 10px 30px}
 @media(max-width:650px){.app-topbar{padding:10px 12px}.app-brand-title{font-size:14px}.app-brand-sub{font-size:8px}.app-brand-mark{width:36px;height:36px}.app-home{padding:9px 11px;font-size:12px}.actions{padding:10px;gap:7px}.actions button{padding:9px 10px;font-size:11px}.stage{padding:12px 5px 24px}}
 @media print{.app-topbar{display:none!important}body{background:white!important;color:#182636!important}}
+@media screen{#printRangeWrap{display:inline-flex;align-items:center;gap:6px;color:#dceefa;font-weight:700}#printRange{padding:8px;border:1px solid #269ee5;border-radius:8px;background:#102a40;color:#f3f8fc;max-width:230px}}@media print{#printRangeWrap{display:none!important}.print-excluded{display:none!important}}
 
 
 /* Correctifs de lisibilité et de cadrage à l'écran — sans modifier le rendu A4 */
@@ -480,7 +481,7 @@ body{background:#071522;color:#f3f8fc}
 
 </style></head><body>
 <header class="app-topbar"><div class="app-brand"><div class="app-brand-mark">🚛</div><div><div class="app-brand-title">MYTRUCK MATE</div><div class="app-brand-sub">DRIVER COMPANION</div></div></div><a class="app-home" href="index.html">← Retour à l’accueil</a></header>
-<div class="actions"><label for="week-picker"><strong>Semaine :</strong></label><select id="week-picker" aria-label="Choisir une semaine" style="padding:9px;border:1px solid #9bb3c8;border-radius:5px;max-width:230px"><option value="">Semaine en cours</option></select><button onclick="window.print()">Imprimer A4 paysage</button><button onclick="clearAll()">Effacer</button>
+<div class="actions"><label for="week-picker"><strong>Semaine :</strong></label><select id="week-picker" aria-label="Choisir une semaine" style="padding:9px;border:1px solid #9bb3c8;border-radius:5px;max-width:230px"><option value="">Semaine en cours</option></select><button type="button" id="printWeekBtn">Imprimer A4 paysage</button><label id="printRangeWrap" hidden>Partie à imprimer : <select id="printRange" aria-label="Choisir la partie du mois à imprimer"></select></label><button onclick="clearAll()">Effacer</button>
 <button type="button" onclick="exportWeek()">Sauvegarder ma semaine</button>
 <button type="button" onclick="document.getElementById('restore-file').click()">Restaurer ma semaine</button>
 <input id="restore-file" type="file" accept=".json,application/json" style="display:none" onchange="importWeek(event)"><small>Sur téléphone, fais glisser le tableau horizontalement pour voir les colonnes.</small><small id="save-status" class="save-status">Enregistrement automatique prêt</small></div>
@@ -518,6 +519,57 @@ function updateTrainRows(){
 updateTrainRows();
 
 let sum=document.createElement('tr');sum.className='tot';sum.innerHTML='<td>TOTAL</td><td></td><td></td><td id="ampsum">00:00</td><td id="bsum">0</td><td id="lsum">0</td><td id="dsum">0</td><td id="nsum">0</td><td></td><td id="drivesum">00:00</td><td></td><td></td><td id="kmsum">0</td>';hb.appendChild(sum);
+
+/* PDF partiel : si la semaine traverse deux mois, proposer un choix par mois.
+   Le filtre ne s'applique qu'à l'impression et ne modifie aucune donnée sauvegardée. */
+function localDateKey(d){return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0')}
+function parseLocalKey(key){const [y,m,d]=String(key||'').split('-').map(Number);return y&&m&&d?new Date(y,m-1,d,12):null}
+function prettyDate(d){return d.toLocaleDateString('fr-FR',{day:'numeric',month:'long'})}
+function refreshPrintRanges(){
+  const wrap=document.getElementById('printRangeWrap'),select=document.getElementById('printRange');
+  const start=parseLocalKey(document.querySelector('.meta input[type="date"]')?.value);
+  if(!start||!wrap||!select){if(wrap)wrap.hidden=true;return}
+  const saturdayChoice=document.querySelector('#transport .day-choice')?.value||'SAMEDI';
+  const days=Array.from({length:6},(_,i)=>{const d=new Date(start);d.setDate(d.getDate()+i);return {index:i,date:d,key:localDateKey(d)}});
+  if(saturdayChoice==='DIMANCHE'){const d=new Date(start);d.setDate(d.getDate()+6);days[5]={index:5,date:d,key:localDateKey(d)}}
+  const groups=new Map();
+  days.forEach(day=>{const month=day.key.slice(0,7);if(!groups.has(month))groups.set(month,[]);groups.get(month).push(day)});
+  if(groups.size<2){wrap.hidden=true;select.innerHTML='';return}
+  select.innerHTML='';
+  [...groups.entries()].forEach(([month,items],i)=>{
+    const option=document.createElement('option');
+    option.value=month;
+    option.textContent=prettyDate(items[0].date)+' au '+prettyDate(items[items.length-1].date);
+    select.appendChild(option);
+  });
+  wrap.hidden=false;
+}
+function printSelectedWeekPart(){
+  refreshPrintRanges();
+  const select=document.getElementById('printRange'),wrap=document.getElementById('printRangeWrap');
+  const start=parseLocalKey(document.querySelector('.meta input[type="date"]')?.value);
+  if(!wrap||wrap.hidden||!start){window.print();return}
+  const month=select.value;
+  const saturdayChoice=document.querySelector('#transport .day-choice')?.value||'SAMEDI';
+  document.querySelectorAll('#hb tr.work').forEach((row,i)=>{
+    const day=new Date(start);day.setDate(day.getDate()+i);
+    if(i===5&&saturdayChoice==='DIMANCHE')day.setDate(day.getDate()+1);
+    row.classList.toggle('print-excluded',localDateKey(day).slice(0,7)!==month);
+  });
+  [...document.querySelectorAll('#transport tbody tr')].forEach((row,i)=>{
+    const dayIndex=Math.floor(i/2),day=new Date(start);day.setDate(day.getDate()+dayIndex+(dayIndex===5&&saturdayChoice==='DIMANCHE'?1:0));
+    row.classList.toggle('print-excluded',localDateKey(day).slice(0,7)!==month);
+  });
+  const cleanup=()=>{document.querySelectorAll('.print-excluded').forEach(row=>row.classList.remove('print-excluded'));window.removeEventListener('afterprint',cleanup)};
+  window.addEventListener('afterprint',cleanup);
+  window.print();
+  setTimeout(cleanup,1500);
+}
+document.getElementById('printWeekBtn')?.addEventListener('click',printSelectedWeekPart);
+document.querySelector('.meta input[type="date"]')?.addEventListener('change',refreshPrintRanges);
+document.querySelector('#transport .day-choice')?.addEventListener('change',refreshPrintRanges);
+refreshPrintRanges();
+
 function mins(v){if(!v)return null;let [h,m]=v.split(':').map(Number);return h*60+m}
 function fmt(n){return String(Math.floor(n/60)).padStart(2,'0')+':'+String(n%60).padStart(2,'0')}
 function calc(){let a=0,drive=0,km=0;let count=[0,0,0,0],trainCount=0;document.querySelectorAll('#transport .train-check input[type=checkbox]').forEach(ch=>{if(ch.checked)trainCount++});document.querySelectorAll('tr.work').forEach(tr=>{let st=mins(tr.querySelector('.start').value),en=mins(tr.querySelector('.end').value);if(st!==null&&en!==null){let delta=(en-st+1440)%1440;tr.querySelector('.amp').textContent=fmt(delta);a+=delta}else tr.querySelector('.amp').textContent='—';let d=mins(tr.querySelector('.drive').value);if(d!==null)drive+=d;let s=tr.querySelector('.ks').value,e=tr.querySelector('.ke').value;if(s!==''&&e!==''&&Number(e)>=Number(s)){let diff=Number(e)-Number(s);km+=diff;tr.querySelector('.km').textContent=diff}else tr.querySelector('.km').textContent='—';['breakfast','lunch','dinner','night'].forEach((c,i)=>{if(tr.querySelector('.'+c).checked)count[i]++})});document.getElementById('ampsum').textContent=fmt(a);document.getElementById('drivesum').textContent=fmt(drive);document.getElementById('kmsum').textContent=km;['b','l','d','n'].forEach((id,i)=>document.getElementById(id).textContent=count[i]);['bsum','lsum','dsum','nsum'].forEach((id,i)=>document.getElementById(id).textContent=count[i]);document.getElementById('trainsum').textContent=trainCount;}
