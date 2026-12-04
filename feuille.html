@@ -380,9 +380,13 @@ body{background:#071522;color:#f3f8fc}
 @media screen{#printRangeWrap{display:inline-flex;align-items:center;gap:6px;color:#dceefa;font-weight:700}#printRange{padding:8px;border:1px solid #269ee5;border-radius:8px;background:#102a40;color:#f3f8fc;max-width:230px}}@media print{
 #printRangeWrap{display:none!important}
 #hb tr.print-excluded,#transport tr.print-excluded{display:none!important;visibility:hidden!important;height:0!important}
-#transport td.day,#transport td.train-day{background:#ffffff!important;background-color:#ffffff!important;color:#182636!important;-webkit-print-color-adjust:exact;print-color-adjust:exact}
+#hours td:nth-child(5),#hours td:nth-child(6),#hours td:nth-child(7),#hours td:nth-child(8){background:#ffffff!important;background-color:#ffffff!important}
+#hours td input[type="checkbox"]{accent-color:#20527d!important;appearance:auto!important;-webkit-appearance:checkbox!important}
+#transport td.day,#transport td.train-day{background:#f1f6fa!important;background-color:#f1f6fa!important;color:#182636!important;-webkit-print-color-adjust:exact;print-color-adjust:exact}
+#transport td.train-day{background:#f8fbfd!important;background-color:#f8fbfd!important}
 #transport td.day *,#transport td.train-day *{color:#182636!important;-webkit-text-fill-color:#182636!important}
-#transport tr.train-selected td.day,#transport tr.train-selected td.train-day{background:#ffffff!important;background-color:#ffffff!important}
+#transport tr.train-selected td.day{background:#f1f6fa!important;background-color:#f1f6fa!important}
+#transport tr.train-selected td.train-day{background:#f8fbfd!important;background-color:#f8fbfd!important}
 }
 
 
