@@ -380,7 +380,9 @@ body{background:#071522;color:#f3f8fc}
 @media screen{#printRangeWrap{display:inline-flex;align-items:center;gap:6px;color:#dceefa;font-weight:700}#printRange{padding:8px;border:1px solid #269ee5;border-radius:8px;background:#102a40;color:#f3f8fc;max-width:230px}}@media print{
 #printRangeWrap{display:none!important}
 #hb tr.print-excluded,#transport tr.print-excluded{display:none!important;visibility:hidden!important;height:0!important}
-#transport td.day,#transport td.train-day{background:#eef3f7!important;color:#182636!important;-webkit-print-color-adjust:exact;print-color-adjust:exact}
+#transport td.day,#transport td.train-day{background:#ffffff!important;background-color:#ffffff!important;color:#182636!important;-webkit-print-color-adjust:exact;print-color-adjust:exact}
+#transport td.day *,#transport td.train-day *{color:#182636!important;-webkit-text-fill-color:#182636!important}
+#transport tr.train-selected td.day,#transport tr.train-selected td.train-day{background:#ffffff!important;background-color:#ffffff!important}
 }
 
 
@@ -555,7 +557,7 @@ function refreshPrintRanges(){
   wrap.hidden=false;
 }
 function clearPrintFilter(){
-  document.querySelectorAll('.print-excluded').forEach(row=>row.classList.remove('print-excluded'));
+  document.querySelectorAll('.print-excluded').forEach(row=>{row.classList.remove('print-excluded');row.style.removeProperty('display');});
 }
 function printSelectedWeekPart(){
   refreshPrintRanges();
@@ -567,23 +569,22 @@ function printSelectedWeekPart(){
   const saturdayChoice=document.querySelector('#transport .day-choice')?.value||'SAMEDI';
   const dayKeys=Array.from({length:6},(_,i)=>{const d=new Date(start);d.setDate(d.getDate()+i+(i===5&&saturdayChoice==='DIMANCHE'?1:0));return localDateKey(d)});
   document.querySelectorAll('#hb tr.work').forEach((row,i)=>{
-    row.classList.toggle('print-excluded',dayKeys[i].slice(0,7)!==month);
+    const excluded=dayKeys[i].slice(0,7)!==month;
+    row.classList.toggle('print-excluded',excluded);
+    if(excluded)row.style.setProperty('display','none','important');else row.style.removeProperty('display');
   });
   const transportRows=[...document.querySelectorAll('#transport tbody tr')];
   transportRows.forEach((row,i)=>{
     const dayIndex=Math.floor(i/2);
-    row.classList.toggle('print-excluded',dayKeys[dayIndex].slice(0,7)!==month);
+    const excluded=dayKeys[dayIndex].slice(0,7)!==month;
+    row.classList.toggle('print-excluded',excluded);
+    if(excluded)row.style.setProperty('display','none','important');else row.style.removeProperty('display');
   });
   window.print();
 }
 document.getElementById('printWeekBtn')?.addEventListener('click',printSelectedWeekPart);
-document.querySelector('.meta input[type="date"]')?.addEventListener('change',()=>{document.getElementById('printRange').dataset.signature='';refreshPrintRanges()});
+document.querySelector('.meta input[type="date"]')?.addEventListener('change',()=>{clearPrintFilter();document.getElementById('printRange').dataset.signature='';refreshPrintRanges()});
 document.querySelector('#transport .day-choice')?.addEventListener('change',()=>{document.getElementById('printRange').dataset.signature='';refreshPrintRanges()});
-window.addEventListener('afterprint',clearPrintFilter);
-if(window.matchMedia){
-  const printMedia=window.matchMedia('print');
-  printMedia.addEventListener?.('change',event=>{if(!event.matches)clearPrintFilter()});
-}
 refreshPrintRanges();
 
 function mins(v){if(!v)return null;let [h,m]=v.split(':').map(Number);return h*60+m}
