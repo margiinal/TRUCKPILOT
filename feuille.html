@@ -377,7 +377,11 @@ body{background:#071522;color:#f3f8fc}
 .stage{padding:18px 10px 30px}
 @media(max-width:650px){.app-topbar{padding:10px 12px}.app-brand-title{font-size:14px}.app-brand-sub{font-size:8px}.app-brand-mark{width:36px;height:36px}.app-home{padding:9px 11px;font-size:12px}.actions{padding:10px;gap:7px}.actions button{padding:9px 10px;font-size:11px}.stage{padding:12px 5px 24px}}
 @media print{.app-topbar{display:none!important}body{background:white!important;color:#182636!important}}
-@media screen{#printRangeWrap{display:inline-flex;align-items:center;gap:6px;color:#dceefa;font-weight:700}#printRange{padding:8px;border:1px solid #269ee5;border-radius:8px;background:#102a40;color:#f3f8fc;max-width:230px}}@media print{#printRangeWrap{display:none!important}.print-excluded{display:none!important}}
+@media screen{#printRangeWrap{display:inline-flex;align-items:center;gap:6px;color:#dceefa;font-weight:700}#printRange{padding:8px;border:1px solid #269ee5;border-radius:8px;background:#102a40;color:#f3f8fc;max-width:230px}}@media print{
+#printRangeWrap{display:none!important}
+#hb tr.print-excluded,#transport tr.print-excluded{display:none!important;visibility:hidden!important;height:0!important}
+#transport td.day,#transport td.train-day{background:#eef3f7!important;color:#182636!important;-webkit-print-color-adjust:exact;print-color-adjust:exact}
+}
 
 
 /* Correctifs de lisibilité et de cadrage à l'écran — sans modifier le rendu A4 */
@@ -530,19 +534,28 @@ function refreshPrintRanges(){
   const start=parseLocalKey(document.querySelector('.meta input[type="date"]')?.value);
   if(!start||!wrap||!select){if(wrap)wrap.hidden=true;return}
   const saturdayChoice=document.querySelector('#transport .day-choice')?.value||'SAMEDI';
-  const days=Array.from({length:6},(_,i)=>{const d=new Date(start);d.setDate(d.getDate()+i);return {index:i,date:d,key:localDateKey(d)}});
-  if(saturdayChoice==='DIMANCHE'){const d=new Date(start);d.setDate(d.getDate()+6);days[5]={index:5,date:d,key:localDateKey(d)}}
+  const days=Array.from({length:6},(_,i)=>{const d=new Date(start);d.setDate(d.getDate()+i);return d});
+  if(saturdayChoice==='DIMANCHE')days[5].setDate(days[5].getDate()+1);
   const groups=new Map();
-  days.forEach(day=>{const month=day.key.slice(0,7);if(!groups.has(month))groups.set(month,[]);groups.get(month).push(day)});
+  days.forEach(day=>{const key=localDateKey(day).slice(0,7);if(!groups.has(key))groups.set(key,[]);groups.get(key).push(day)});
+  const previous=select.value;
   if(groups.size<2){wrap.hidden=true;select.innerHTML='';return}
-  select.innerHTML='';
-  [...groups.entries()].forEach(([month,items],i)=>{
-    const option=document.createElement('option');
-    option.value=month;
-    option.textContent=prettyDate(items[0].date)+' au '+prettyDate(items[items.length-1].date);
-    select.appendChild(option);
-  });
+  const signature=[...groups.keys()].join('|');
+  if(select.dataset.signature!==signature){
+    select.innerHTML='';
+    [...groups.entries()].forEach(([month,items])=>{
+      const option=document.createElement('option');
+      option.value=month;
+      option.textContent=prettyDate(items[0])+' au '+prettyDate(items[items.length-1]);
+      select.appendChild(option);
+    });
+    select.dataset.signature=signature;
+    if([...select.options].some(o=>o.value===previous))select.value=previous;
+  }
   wrap.hidden=false;
+}
+function clearPrintFilter(){
+  document.querySelectorAll('.print-excluded').forEach(row=>row.classList.remove('print-excluded'));
 }
 function printSelectedWeekPart(){
   refreshPrintRanges();
@@ -550,24 +563,27 @@ function printSelectedWeekPart(){
   const start=parseLocalKey(document.querySelector('.meta input[type="date"]')?.value);
   if(!wrap||wrap.hidden||!start){window.print();return}
   const month=select.value;
+  if(!month){window.print();return}
   const saturdayChoice=document.querySelector('#transport .day-choice')?.value||'SAMEDI';
+  const dayKeys=Array.from({length:6},(_,i)=>{const d=new Date(start);d.setDate(d.getDate()+i+(i===5&&saturdayChoice==='DIMANCHE'?1:0));return localDateKey(d)});
   document.querySelectorAll('#hb tr.work').forEach((row,i)=>{
-    const day=new Date(start);day.setDate(day.getDate()+i);
-    if(i===5&&saturdayChoice==='DIMANCHE')day.setDate(day.getDate()+1);
-    row.classList.toggle('print-excluded',localDateKey(day).slice(0,7)!==month);
+    row.classList.toggle('print-excluded',dayKeys[i].slice(0,7)!==month);
   });
-  [...document.querySelectorAll('#transport tbody tr')].forEach((row,i)=>{
-    const dayIndex=Math.floor(i/2),day=new Date(start);day.setDate(day.getDate()+dayIndex+(dayIndex===5&&saturdayChoice==='DIMANCHE'?1:0));
-    row.classList.toggle('print-excluded',localDateKey(day).slice(0,7)!==month);
+  const transportRows=[...document.querySelectorAll('#transport tbody tr')];
+  transportRows.forEach((row,i)=>{
+    const dayIndex=Math.floor(i/2);
+    row.classList.toggle('print-excluded',dayKeys[dayIndex].slice(0,7)!==month);
   });
-  const cleanup=()=>{document.querySelectorAll('.print-excluded').forEach(row=>row.classList.remove('print-excluded'));window.removeEventListener('afterprint',cleanup)};
-  window.addEventListener('afterprint',cleanup);
   window.print();
-  setTimeout(cleanup,1500);
 }
 document.getElementById('printWeekBtn')?.addEventListener('click',printSelectedWeekPart);
-document.querySelector('.meta input[type="date"]')?.addEventListener('change',refreshPrintRanges);
-document.querySelector('#transport .day-choice')?.addEventListener('change',refreshPrintRanges);
+document.querySelector('.meta input[type="date"]')?.addEventListener('change',()=>{document.getElementById('printRange').dataset.signature='';refreshPrintRanges()});
+document.querySelector('#transport .day-choice')?.addEventListener('change',()=>{document.getElementById('printRange').dataset.signature='';refreshPrintRanges()});
+window.addEventListener('afterprint',clearPrintFilter);
+if(window.matchMedia){
+  const printMedia=window.matchMedia('print');
+  printMedia.addEventListener?.('change',event=>{if(!event.matches)clearPrintFilter()});
+}
 refreshPrintRanges();
 
 function mins(v){if(!v)return null;let [h,m]=v.split(':').map(Number);return h*60+m}
